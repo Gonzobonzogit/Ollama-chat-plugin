@@ -102,8 +102,8 @@ local function endpoint(path)
 end
 
 local function isDirectCloud()
-	local lower = string.lower(configuredBaseUrl())
-	return string.find(lower, "https://ollama.com", 1, true) ~= nil
+	local root = string.lower(configuredBaseUrl())
+	return root == "https://ollama.com" or root == "https://ollama.com/api"
 end
 
 local function apiKey()
@@ -150,10 +150,14 @@ end
 
 --------------------------------------------------------------------------
 --- Persona file helpers
-
+--------------------------------------------------------------------------
 local function extension(path)
 	local ext = string.match(path, "%.[^./]+$")
 	return ext and string.lower(ext) or ""
+end
+
+local function fileName(path)
+	return string.match(path, "[^/]+$") or path
 end
 
 local function personaFromText(path, text)
@@ -301,16 +305,16 @@ local function messageRow(i, msg)
 		who = tostring(msg.displayModel)
 	end
 
+	local contentText = tostring(msg.content or "")
+	if trim(contentText) == "" then
+		contentText = "(empty message)"
+	end
+
 	local contentControl
 	if msg.role == "assistant" and msg.displayModel ~= "System" then
-		contentControl = ui.markdown({ text = msg.content })
+		contentControl = ui.markdown({ text = contentText })
 	else
-		contentControl = ui.label({ text = msg.content })
-	end
-	if msg.role == "assistant" and msg.displayModel ~= "System" then
-		contentControl = ui.markdown({ text = msg.content })
-	else
-		contentControl = ui.label({ text = msg.content })
+		contentControl = ui.label({ text = contentText })
 	end
 
 	return ui.column({ key = "msg-" .. i, gap = 2, align = "stretch" }, {
@@ -456,6 +460,7 @@ sendMessage = function()
 	render()
 
 	local reply = { role = "assistant", content = "", displayModel = model }
+	local gotContent = false
 	table.insert(messages, reply)
 
 	local handle = noctalia.httpStream({
@@ -468,20 +473,26 @@ sendMessage = function()
 		if data and type(data.error) == "string" then
 			reply.content = "Error: " .. data.error
 			reply.displayModel = "System"
+			gotContent = true
 		elseif data and type(data.message) == "table" and type(data.message.content) == "string" then
-			reply.content = reply.content .. data.message.content
+			local chunk = data.message.content
+			reply.content = reply.content .. chunk
+			if trim(chunk) ~= "" then
+				gotContent = true
+			end
 		end
 		scrollRevision = scrollRevision + 1
 		render()
 	end, function(result)
 		busy = false
-		if reply.content == "" then
-			reply.content = "Error: HTTP "
-				.. tostring(result and result.status or "?")(" | last line: ")
-				.. shortText(lastLine)
+		if not gotContent or trim(reply.content) == "" then
+			local statusText = tostring((result and result.status) or "?")
+			reply.content = "Error: HTTP " .. statusText .. ": empty model response"
 			reply.displayModel = "System"
 			status = "Last request failed."
 		end
+
+		scrollRevision = scrollRevision + 1
 		render()
 	end)
 
@@ -489,6 +500,8 @@ sendMessage = function()
 		busy = false
 		reply.content = "Error: could not start chat request."
 		reply.displayModel = "System"
+		status = "Last request failed."
+		scrollRevision = scrollRevision + 1
 		render()
 	end
 end
