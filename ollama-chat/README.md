@@ -49,7 +49,7 @@ the drawer to load the cloud model list.
 | --- | --- | --- | --- |
 | `ollama_base_url` | `string` | `http://127.0.0.1:11434` | Ollama server root. A trailing `/api` is optional. Use `https://ollama.com` for the Cloud API. |
 | `api_key` | `string` | empty | Secret. Sent as a Bearer token only when the URL is `https://ollama.com`. |
-| `persona_file` | `file` | empty | Advanced. A `.txt` or `.md` file sent as the system prompt on every request. Maximum 64 KiB. |
+| `persona_file` | `file` | empty | Advanced. A `.txt`, `.md`, & `.json` file sent as the system prompt on every request. Maximum 64 KiB. |
 | `label` | `string` | `Ollama Chat` | Bar widget text. Hidden on vertical bars. |
 | `glyph` | `glyph` | `brain` | Bar widget icon. |
 | `show_glyph` | `bool` | `true` | Show or hide the icon. |
